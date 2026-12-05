@@ -66,6 +66,9 @@ python -m microtrain run --run-dir /tmp/run --mode boundary --workers 4
 python -m bench.recovery --steps 5 --step-batch 64 --micro-batch 8 \
     --limit-train 3000 --durability fsync
 
+# policy comparison: boundary vs journal grouped at 1/2/4/8, with crash+resume
+python -m bench.compare --steps 8 --limit-train 8000 --scratch tmpfs --reps 3
+
 # tests (need .cache/data/mnist.npz, see below)
 python -m pytest tests -q
 ```
@@ -87,5 +90,14 @@ momentum to be bit-identical to the reference** (`all_matched`).
 flight at a crash, or boundary-mode deltas applied to an in-memory accumulator
 that dies) is `micro_wasted`; recovered work that is *not* re-fed is
 `micro_replayed`.
+
+### Checkpoint size and grouped fsync
+
+A mid-step checkpoint references the start-of-step base object by name
+(`base_object`) instead of embedding another copy of the parameters; only the
+gradient accumulator is new bytes. `--commit-group N` fsyncs journal records
+once per N commits (default 1) *before* the checkpoint that describes that
+group, trading a bounded amount of redo for far fewer syncs. Recovery is
+bit-identical either way.
 
 See `RESULTS.md` for the measured runs.
